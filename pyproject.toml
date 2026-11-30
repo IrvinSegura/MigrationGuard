@@ -1,0 +1,97 @@
+[project]
+name = "migrationguard"
+version = "0.1.0"
+description = "Detect PostgreSQL migrations that lock tables, rewrite them or break running code."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "IrvinSegura", email = "irvin_1321124140@uptecamac.edu.mx" }
+]
+requires-python = ">=3.12"
+keywords = ["postgresql", "migrations", "linter", "locks", "ci"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Database",
+    "Topic :: Software Development :: Quality Assurance",
+    "Typing :: Typed",
+]
+dependencies = [
+    "pglast>=8.9",
+    "pydantic>=2.14.4",
+    "rich>=15.0.0",
+    "typer>=0.29.2",
+]
+
+[project.urls]
+Homepage = "https://github.com/IrvinSegura/migrationguard"
+Documentation = "https://github.com/IrvinSegura/migrationguard#readme"
+Changelog = "https://github.com/IrvinSegura/migrationguard/blob/main/CHANGELOG.md"
+Issues = "https://github.com/IrvinSegura/migrationguard/issues"
+
+[project.scripts]
+migrationguard = "migrationguard.cli.app:main"
+
+[project.optional-dependencies]
+online = [
+    "psycopg[binary]>=3.2",
+]
+# probe runs the migration on a PostgreSQL it starts in Docker.
+probe = [
+    "psycopg[binary]>=3.2",
+    "testcontainers>=4.15",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "alembic>=1.20.1",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+    "sqlalchemy>=2.1.9",
+    "testcontainers>=4.15",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "N", "SIM", "RUF", "PL", "PT", "TID"]
+# PLR0913: rule helpers take several keyword-only arguments on purpose.
+ignore = ["PLR2004", "PLR0913"]
+
+[tool.ruff.lint.per-file-ignores]
+# Typer commands declare every CLI option as a parameter.
+"src/migrationguard/cli/*.py" = ["B008", "FBT", "PLR0917"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+files = ["src", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers", "--strict-config", "-ra"]
+
+[tool.coverage.run]
+source = ["migrationguard"]
+branch = true
+# Executed in the analyzed project's interpreter; covered by tests/integration/test_alembic_source.py.
+omit = ["*/migrationguard/sources/alembic_runner.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
