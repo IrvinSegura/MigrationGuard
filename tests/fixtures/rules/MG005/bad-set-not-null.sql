@@ -1,0 +1,1 @@
+ALTER TABLE prices ALTER COLUMN currency SET NOT NULL;

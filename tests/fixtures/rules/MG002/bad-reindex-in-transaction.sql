@@ -1,0 +1,3 @@
+BEGIN;
+REINDEX INDEX CONCURRENTLY idx_prices_product;
+COMMIT;
