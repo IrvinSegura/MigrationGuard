@@ -1,0 +1,1 @@
+CREATE OR REPLACE VIEW price_view AS SELECT id FROM prices;
