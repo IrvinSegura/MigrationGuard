@@ -799,5 +799,3 @@ action.yml            GitHub Action compuesta
 <div align="center">
 <sub>Hecho por <a href="https://github.com/IrvinSegura">Irvin Segura</a> · <a href="LICENSE">MIT</a></sub>
 </div>
-#   M i g r a t i o n G u a r d  
- 
