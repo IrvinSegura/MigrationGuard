@@ -20,7 +20,8 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
-      - run: uv sync --locked
+      # All extras, so mypy type-checks the optional psycopg imports against the real package.
+      - run: uv sync --locked --all-extras
       - name: Ruff lint
         run: uv run ruff check .
       - name: Ruff format
