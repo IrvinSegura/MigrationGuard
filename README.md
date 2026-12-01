@@ -8,6 +8,7 @@ Lee el SQL con el parser real de PostgreSQL, explica qué lock toma cada sentenc
 alternativa segura. Funciona con SQL plano, Alembic y Flyway, en CI, en pre-commit y contra una base de datos real.
 
 [![CI](https://github.com/IrvinSegura/migrationguard/actions/workflows/ci.yml/badge.svg)](https://github.com/IrvinSegura/migrationguard/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/migrationguard?logo=pypi&logoColor=white&label=PyPI)](https://pypi.org/project/migrationguard/)
 ![Python 3.12+](https://img.shields.io/badge/Python-3.12%20%7C%203.13%20%7C%203.14-3776AB?logo=python&logoColor=white)
 ![PostgreSQL 13-18](https://img.shields.io/badge/PostgreSQL-13%20a%2018-4169E1?logo=postgresql&logoColor=white)
 ![pglast](https://img.shields.io/badge/parser-pglast%20(libpg__query)-336791)
