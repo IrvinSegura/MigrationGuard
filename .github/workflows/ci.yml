@@ -1,0 +1,109 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Ruff lint
+        run: uv run ruff check .
+      - name: Ruff format
+        run: uv run ruff format --check .
+      - name: Mypy
+        run: uv run mypy
+
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ["3.12", "3.13", "3.14"]
+        include:
+          - os: windows-latest
+            python: "3.14"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: ${{ matrix.python }}
+      - run: uv sync --locked
+      - name: Tests with coverage
+        run: uv run pytest --cov --cov-report=term --cov-report=xml
+      - name: Upload coverage report
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.14'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage.xml
+
+  # Online mode against real PostgreSQL servers (testcontainers), one job per version.
+  online:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: ["13", "14", "15", "16", "17", "18"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked --extra online
+      - name: Online mode on PostgreSQL ${{ matrix.postgres }}
+        env:
+          MIGRATIONGUARD_TEST_PG_IMAGE: postgres:${{ matrix.postgres }}-alpine
+        run: uv run pytest tests/integration/test_online_postgres.py -v
+
+  # probe runs migrations on a PostgreSQL it starts itself, under load, and measures blocking.
+  probe:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: ["13", "18"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked --extra probe
+      - name: probe on PostgreSQL ${{ matrix.postgres }}
+        env:
+          MIGRATIONGUARD_TEST_PG_IMAGE: postgres:${{ matrix.postgres }}-alpine
+        run: uv run pytest tests/integration/test_probe_postgres.py -v
+
+  # Runs this repository's own action on the demo migrations, which have known findings:
+  # their annotations appear on the PR and the job summary shows the Markdown table.
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: migrationguard
+        uses: ./
+        continue-on-error: true
+        with:
+          paths: examples/demo
+      - name: The demo must produce findings
+        env:
+          CODE: ${{ steps.migrationguard.outputs.exit-code }}
+        run: |
+          test "$CODE" = "1"
+          test -s migrationguard.sarif
