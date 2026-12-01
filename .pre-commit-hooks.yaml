@@ -1,0 +1,11 @@
+- id: migrationguard
+  name: MigrationGuard
+  description: Find PostgreSQL migrations that lock tables, rewrite them or break running code.
+  entry: migrationguard check
+  language: python
+  # The whole project is analyzed (Alembic and Flyway order matter), not only staged files;
+  # the hook runs when a SQL file or a file under a migrations directory changes.
+  pass_filenames: false
+  require_serial: true
+  types_or: [sql, python]
+  files: '(\.sql$|(^|/)(migrations?|versions|alembic|db)/)'

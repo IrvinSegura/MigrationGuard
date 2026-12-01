@@ -1,0 +1,107 @@
+name: MigrationGuard
+description: Find PostgreSQL migrations that lock tables, rewrite them or break the running code.
+author: IrvinSegura
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  paths:
+    description: Space-separated projects, directories or SQL files to check.
+    default: "."
+  fail-on:
+    description: Lowest severity (info, warning, error) that fails the step.
+    default: error
+  args:
+    description: Extra arguments for `migrationguard check` (for example `--pg-version 16`).
+    default: ""
+  version:
+    description: >-
+      Version to install from PyPI (for example `0.1.0`). Empty installs the action's own
+      source, which is what a pinned `uses: owner/migrationguard@<tag>` gets.
+    default: ""
+  python-version:
+    description: Python used to run MigrationGuard (Alembic projects use their own .venv).
+    default: "3.12"
+  upload-sarif:
+    description: >-
+      Also upload the SARIF report to GitHub code scanning. Needs the
+      `security-events: write` permission in the job.
+    default: "false"
+  sarif-file:
+    description: Where to write the SARIF report.
+    default: migrationguard.sarif
+
+outputs:
+  exit-code:
+    description: Exit code of `migrationguard check` (0 clean, 1 findings, 2 usage, 3 parse error).
+    value: ${{ steps.check.outputs.exit-code }}
+  sarif-file:
+    description: Path of the SARIF report.
+    value: ${{ inputs.sarif-file }}
+
+runs:
+  using: composite
+  steps:
+    - id: python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+        # Leave the job's own Python alone: MigrationGuard gets an isolated virtualenv.
+        update-environment: false
+
+    - name: Install MigrationGuard
+      shell: bash
+      env:
+        PYTHON: ${{ steps.python.outputs.python-path }}
+        VERSION: ${{ inputs.version }}
+      run: |
+        venv="$RUNNER_TEMP/migrationguard-venv"
+        "$PYTHON" -m venv "$venv"
+        if [ -x "$venv/bin/python" ]; then py="$venv/bin/python"; else py="$venv/Scripts/python.exe"; fi
+        "$py" -m pip install --quiet --upgrade pip
+        if [ -n "$VERSION" ]; then
+          "$py" -m pip install --quiet "migrationguard[online]==$VERSION"
+        else
+          "$py" -m pip install --quiet "$GITHUB_ACTION_PATH[online]"
+        fi
+        echo "MIGRATIONGUARD_PYTHON=$py" >> "$GITHUB_ENV"
+
+    - id: check
+      name: Check migrations
+      shell: bash
+      env:
+        PATHS: ${{ inputs.paths }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        ARGS: ${{ inputs.args }}
+        SARIF_FILE: ${{ inputs.sarif-file }}
+      run: |
+        summary="$RUNNER_TEMP/migrationguard-summary.md"
+        set +e
+        # PATHS and ARGS are split on spaces on purpose, so several values can be passed.
+        # shellcheck disable=SC2086
+        "$MIGRATIONGUARD_PYTHON" -m migrationguard check $PATHS $ARGS \
+          --fail-on "$FAIL_ON" \
+          --format github \
+          --report "sarif:$SARIF_FILE" \
+          --report "markdown:$summary"
+        code=$?
+        set -e
+        if [ -f "$summary" ]; then cat "$summary" >> "$GITHUB_STEP_SUMMARY"; fi
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+
+    - name: Upload SARIF
+      if: always() && inputs.upload-sarif == 'true' && hashFiles(inputs.sarif-file) != ''
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: ${{ inputs.sarif-file }}
+        category: migrationguard
+
+    - name: Fail on findings
+      if: steps.check.outputs.exit-code != '0'
+      shell: bash
+      env:
+        CODE: ${{ steps.check.outputs.exit-code }}
+      run: |
+        echo "MigrationGuard exited with $CODE (see the annotations and the job summary)."
+        exit "$CODE"
